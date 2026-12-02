@@ -1,6 +1,7 @@
 // Registro de instalação: obrigatório antes de abrir a página (pelo QR ou pelo link), e de novo pelo botão "Registrar instalação".
 // Pede nome, telefone e loja, pega a localização do aparelho e grava em Firestore/instalacoes,
 // que só a equipe 75 LAB lê no painel (/painel/). No enxoval, grava também as peças executadas.
+// Com P.execucao (02/12/2026, Bordon): latas em falta, perguntas sim/não e foto da peça (fotosPeca/{id}).
 import { db } from './base.js?v=1';
 import { chaveAcesso, chaveLivre } from './acesso.js?v=4';
 import { pulso } from './pulso.js?v=1';
@@ -170,6 +171,26 @@ export function iniciarRegistro(P, { toast, ICON, senhaHash, pecas = () => [], n
     if (geo.estado === 'parado' || geo.estado === 'tempo' || geo.estado === 'erro') pedirLocalizacao();
     const pessoa = ler('reg75:pessoa') || {};
     const nomes = nomesPecas();
+    // execução na loja (opcional, P.execucao): latas em falta, perguntas sim/não e foto da peça montada.
+    // As latas mostradas são só as das linhas das peças escolhidas (enxoval com duas linhas, ex. Bordon).
+    const EX = P.execucao || null;
+    // cada peça diz quais latas leva (kit[].latas: 'tradicional', 'ap' ou 'todas'); sem isso, todas
+    const gruposEscolhidos = new Set((P.kit || []).filter((x) => pecas().includes(x.id)).map((x) => x.latas || 'todas'));
+    const skusEx = EX ? (EX.skus || []).filter((s) => !gruposEscolhidos.size || gruposEscolhidos.has('todas') || !s.grupo || gruposEscolhidos.has(s.grupo)) : [];
+    function blocoExecucao() {
+      if (!EX) return '';
+      return `<div class="exec">
+            <span class="exec-tag">${esc(EX.titulo || 'Execução na loja')}</span>
+            ${skusEx.length ? `<div class="campo exec-latas-campo"><span>Latas em falta na peça</span>
+              <p class="exec-dica">Toque só nas latas que <b>não estão</b> na peça agora. Tudo lá? Não toque em nada.</p>
+              <div class="exec-latas">${skusEx.map((s) => `<label class="exec-lata"><input type="checkbox" name="falta" value="${esc(s.id)}"><span class="exec-img">${s.img ? `<img src="${esc(s.img)}" alt="" decoding="async">` : ''}</span><span class="exec-nome">${esc(s.nome)}</span><i>Falta</i></label>`).join('')}</div></div>` : ''}
+            ${(EX.perguntas || []).map((q) => `<fieldset class="campo escolha exec-q" data-q="${esc(q.id)}"><span>${esc(q.texto)}</span>
+              <div class="opcoes"><label><input type="radio" name="q-${esc(q.id)}" value="sim"><span><b>Sim</b></span></label><label><input type="radio" name="q-${esc(q.id)}" value="nao"><span><b>Não</b></span></label></div></fieldset>`).join('')}
+            ${EX.fotoPeca ? `<div class="campo foto-fachada foto-peca"><span>Foto da peça montada e abastecida</span>
+              <label class="foto-box" id="reg-foto-peca-box"><input type="file" name="fotoPeca" accept="image/*" capture="environment">
+              <span class="foto-vazio">${CAM}<b>Tirar foto da peça</b><small>De frente, com as latas e o preço aparecendo</small></span><img alt="Foto da peça" hidden></label></div>` : ''}
+          </div>`;
+    }
     const bg = document.createElement('div');
     bg.className = `sheet-bg${modo.obrigatorio ? ' obrigatorio' : ''}`;
     bg.innerHTML = `
@@ -192,6 +213,7 @@ export function iniciarRegistro(P, { toast, ICON, senhaHash, pecas = () => [], n
           <label class="campo"><span>Rede (bandeira)</span><input name="bandeira" list="reg-bandeiras" autocomplete="off" required minlength="2" maxlength="60" placeholder="Ex.: Carrefour"></label>
           <datalist id="reg-bandeiras">${BANDEIRAS.map((b) => `<option value="${esc(b)}">`).join('')}</datalist>
           <label class="campo"><span>Loja (unidade)</span><input name="loja" autocomplete="organization" required minlength="2" maxlength="140" placeholder="Ex.: Carrefour Pinheiros"></label>
+          ${blocoExecucao()}
           <div class="campo foto-fachada">
             <span>Foto da fachada da loja</span>
             <label class="foto-box" id="reg-foto-box">
@@ -246,6 +268,24 @@ export function iniciarRegistro(P, { toast, ICON, senhaHash, pecas = () => [], n
       }
     });
 
+    let fotoPeca = null;
+    form.fotoPeca?.addEventListener('change', async () => {
+      const arq = form.fotoPeca.files?.[0];
+      const box = $('#reg-foto-peca-box', bg);
+      if (!arq) return;
+      box.dataset.estado = 'lendo';
+      try {
+        fotoPeca = await comprimirFoto(arq);
+        const img = $('img', box);
+        img.src = fotoPeca; img.hidden = false;
+        box.dataset.estado = 'ok';
+      } catch (e) {
+        console.error(e);
+        fotoPeca = null;
+        box.dataset.estado = 'erro';
+      }
+    });
+
     form.addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const erro = $('#reg-erro', bg);
@@ -261,8 +301,18 @@ export function iniciarRegistro(P, { toast, ICON, senhaHash, pecas = () => [], n
       form.bandeira.setAttribute('aria-invalid', String(bandeira.length < 2)); if (bandeira.length < 2) invalidos.push('a rede');
       form.loja.setAttribute('aria-invalid', String(loja.length < 2)); if (loja.length < 2) invalidos.push('a loja');
       $('#reg-foto-box', bg).setAttribute('aria-invalid', String(!foto)); if (!foto) invalidos.push('a foto da fachada');
+      const respostas = {};
+      if (EX) {
+        for (const q of EX.perguntas || []) {
+          const v = form[`q-${q.id}`]?.value;
+          $(`.exec-q[data-q="${q.id}"]`, form)?.setAttribute('aria-invalid', String(!v));
+          if (!v) invalidos.push('as perguntas da peça'); else respostas[q.id] = v === 'sim';
+        }
+        if (EX.fotoPeca) { $('#reg-foto-peca-box', bg).setAttribute('aria-invalid', String(!fotoPeca)); if (!fotoPeca) invalidos.push('a foto da peça'); }
+      }
+      const faltam = EX ? [...form.querySelectorAll('input[name="falta"]:checked')].map((c) => c.value).slice(0, 30) : [];
       if (invalidos.length) {
-        erro.textContent = `Preencha ${invalidos.join(', ')}.`;
+        erro.textContent = `Preencha ${[...new Set(invalidos)].join(', ')}.`;
         erro.hidden = false;
         return;
       }
@@ -307,6 +357,7 @@ export function iniciarRegistro(P, { toast, ICON, senhaHash, pecas = () => [], n
           aparelho: navigator.userAgent.slice(0, 200),
           ...(senhaHash ? { senhaHash } : {}), // página com acesso livre não tem senha
           ...(lista.length ? { pecas: lista } : {}),
+          ...(EX ? { execucao: { faltam, respostas, temFotoPeca: Boolean(fotoPeca), skus: skusEx.length } } : {}),
           criadoEm: fs.serverTimestamp(),
         });
         // foto em documento à parte (fotos/{id da instalação}): a lista do painel continua leve
@@ -314,6 +365,13 @@ export function iniciarRegistro(P, { toast, ICON, senhaHash, pecas = () => [], n
         for (let t = 0; t < 3; t++) {
           try { await fs.setDoc(fs.doc(base, 'fotos', ref.id), { img: foto, criadoEm: fs.serverTimestamp() }); break; }
           catch (e) { console.error(e); await new Promise((r) => setTimeout(r, 1500 * (t + 1))); }
+        }
+        if (fotoPeca) {
+          enviar.textContent = 'Enviando a foto da peça…';
+          for (let t = 0; t < 3; t++) {
+            try { await fs.setDoc(fs.doc(base, 'fotosPeca', ref.id), { img: fotoPeca, criadoEm: fs.serverTimestamp() }); break; }
+            catch (e) { console.error(e); await new Promise((r) => setTimeout(r, 1500 * (t + 1))); }
+          }
         }
         gravar(chaveReg, { loja, quando: Date.now(), pecas: lista });
         pulso(P.slug, 'registrou');

@@ -3,7 +3,7 @@
 // — depois da senha, a pessoa escolhe as peças que vai executar e a página mostra só essas
 // (o registro de instalação guarda quais foram). Blocos sem dados simplesmente não aparecem.
 // Texto aceita **negrito**. Ver modelo/index.html para os campos.
-import { iniciarRegistro, prepararLocalizacao } from './registro.js?v=11';
+import { iniciarRegistro, prepararLocalizacao } from './registro.js?v=12';
 import { exigirSenha, pecasDesligadas, telaSemPecas } from './acesso.js?v=4';
 import { escolherPecas } from './selecao.js?v=2';
 import { modoEquipe, tarjaEquipe } from './equipe.js?v=1';

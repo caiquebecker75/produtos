@@ -148,6 +148,25 @@ function nomeProjeto(slug) {
   return { nome: c?.nome || r?.projetoNome || slug, cliente: c?.cliente || r?.cliente || '' };
 }
 
+// execução na loja (02/12/2026): latas em falta (catálogo em projetos.json → "latas") e respostas sim/não
+function nomesFalta(r) {
+  const f = r.execucao?.faltam;
+  if (!Array.isArray(f) || !f.length) return [];
+  const c = catalogo.find((p) => p.slug === r.projeto);
+  return f.map((id) => c?.latas?.find((x) => x.id === id)?.nome || id);
+}
+const simNao = (v) => (v === true ? 'Sim' : v === false ? 'Não' : '');
+function seloExecucao(r) {
+  const e = r.execucao;
+  if (!e) return '';
+  const f = nomesFalta(r);
+  const ruim = f.length || Object.values(e.respostas || {}).some((v) => v === false);
+  const partes = [f.length ? `Faltam ${f.length} de ${e.skus || '?'} latas` : 'Mix completo'];
+  if (e.respostas?.preco === false) partes.push('sem preço');
+  if (e.respostas?.ponto === false) partes.push('fora do ponto');
+  return `<small class="selo ${ruim ? 'alerta' : 'ok'}" title="${esc(f.join(', '))}">${esc(partes.join(' · '))}</small>`;
+}
+
 // enxoval: nomes das peças executadas num registro (catálogo em projetos.json → "pecas")
 function nomesPecas(r) {
   if (!Array.isArray(r.pecas) || !r.pecas.length) return [];
@@ -218,7 +237,7 @@ function desenhar() {
     return `<tr>
       <td>${dataFmt(r.data)}</td>
       <td>${esc(p.nome)}<small>${esc(p.cliente)}</small>${nomesPecas(r).length ? `<small class="pecas">${esc(nomesPecas(r).join(' · '))}</small>` : ''}</td>
-      <td><b>${esc(r.loja)}</b>${r.bandeira || r.cidade ? `<small>${esc([r.bandeira, r.cidade && `${r.cidade}/${r.uf || ''}`.replace(/\/$/, '')].filter(Boolean).join(' · '))}</small>` : ''}</td>
+      <td><b>${esc(r.loja)}</b>${r.bandeira || r.cidade ? `<small>${esc([r.bandeira, r.cidade && `${r.cidade}/${r.uf || ''}`.replace(/\/$/, '')].filter(Boolean).join(' · '))}</small>` : ''}${seloExecucao(r)}</td>
       <td>${esc(r.nome)}${r.tipoPromotor ? `<small>${r.tipoPromotor === 'proprio' ? 'Próprio' : 'Compartilhado'}</small>` : ''}</td>
       <td>${wa ? `<a href="${wa}" target="_blank" rel="noopener">${esc(telFmt(r.telefone))}</a>` : ''}</td>
       <td>${local}</td>
@@ -499,6 +518,7 @@ $('#linhas').addEventListener('click', async (e) => {
 $('#exportar').addEventListener('click', () => {
   const lista = filtrados();
   if (!lista.length) return toast('Nada para exportar neste filtro.');
+  const temEx = lista.some((r) => r.execucao);
   const linhas = lista.map((r) => ({
     'Data': r.data ? r.data.toLocaleDateString('pt-BR') : '',
     'Hora': r.data ? r.data.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '',
@@ -513,6 +533,13 @@ $('#exportar').addEventListener('click', () => {
     'Tipo de promotor': r.tipoPromotor === 'proprio' ? 'Próprio' : r.tipoPromotor === 'compartilhado' ? 'Compartilhado' : '',
     'Telefone': telFmt(r.telefone),
     'Foto da fachada': r.temFoto ? 'Sim' : 'Não',
+    ...(temEx ? {
+      'Latas em falta': nomesFalta(r).join(', '),
+      'Qtd. latas em falta': nomesFalta(r).length,
+      'Preço visível': simNao(r.execucao?.respostas?.preco),
+      'Peça no ponto combinado': simNao(r.execucao?.respostas?.ponto),
+      'Foto da peça': r.execucao ? (r.execucao.temFotoPeca ? 'Sim' : 'Não') : '',
+    } : {}),
     'Latitude': r.geo?.lat ?? '',
     'Longitude': r.geo?.lng ?? '',
     'Precisão (m)': r.geo?.precisao ?? '',

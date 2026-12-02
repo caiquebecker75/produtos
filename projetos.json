@@ -1,5 +1,117 @@
 [
   {
+    "slug": "bordon-enxoval-2027",
+    "cliente": "Bordon",
+    "nome": "Enxoval Bordon 2027 · tradicional e Alta Proteína",
+    "cor": "#2F6BFF",
+    "sigla": "BD",
+    "criado": "2026-12-02",
+    "pecas": [
+      {
+        "id": "ilha",
+        "nome": "Ilha capa pallet"
+      },
+      {
+        "id": "lata",
+        "nome": "Display lata gigante"
+      },
+      {
+        "id": "ap-display",
+        "nome": "Display de linha Alta Proteína"
+      },
+      {
+        "id": "ap-capa",
+        "nome": "Capa de palete Alta Proteína"
+      },
+      {
+        "id": "balcao",
+        "nome": "Replotagem do balcão de degustação"
+      },
+      {
+        "id": "display",
+        "nome": "Display de balcão gravitacional"
+      },
+      {
+        "id": "ap-ps",
+        "nome": "PS frontal Alta Proteína para o display de balcão"
+      },
+      {
+        "id": "clip",
+        "nome": "Clip strip de cross"
+      },
+      {
+        "id": "testeira",
+        "nome": "Testeira de gôndola"
+      },
+      {
+        "id": "faixas",
+        "nome": "Faixas de gôndola por ocasião"
+      },
+      {
+        "id": "stopper",
+        "nome": "Stopper"
+      },
+      {
+        "id": "wobbler",
+        "nome": "Wobbler"
+      },
+      {
+        "id": "precificador",
+        "nome": "Precificador"
+      }
+    ],
+    "latas": [
+      {
+        "id": "feijoada",
+        "nome": "Feijoada"
+      },
+      {
+        "id": "carne-panela",
+        "nome": "Carne de panela"
+      },
+      {
+        "id": "bolonhesa",
+        "nome": "Bolonhesa"
+      },
+      {
+        "id": "almondegas",
+        "nome": "Almôndegas ao molho"
+      },
+      {
+        "id": "carne-desfiada",
+        "nome": "Carne desfiada ao molho"
+      },
+      {
+        "id": "costela",
+        "nome": "Costela com mandioca"
+      },
+      {
+        "id": "salsicha-molho",
+        "nome": "Salsicha ao molho"
+      },
+      {
+        "id": "maionese",
+        "nome": "Maionese de frango"
+      },
+      {
+        "id": "salsicha-aperitivo",
+        "nome": "Salsicha aperitivo"
+      },
+      {
+        "id": "ap-frango",
+        "nome": "Frango ao molho"
+      },
+      {
+        "id": "ap-carne",
+        "nome": "Carne bovina ao molho caseiro"
+      },
+      {
+        "id": "ap-almondegas",
+        "nome": "Almôndegas ao molho com ervas"
+      }
+    ]
+  },
+  {
     "slug": "bombril-torre-la-de-aco",
     "cliente": "Grupo Bombril",
     "nome": "Torre de lã de aço e esponjas TR06",

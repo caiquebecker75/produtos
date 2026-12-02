@@ -103,11 +103,20 @@ service cloud.firestore {
         && (senhaConfere(projeto, hash) || paginaSemSenha(projeto));
     }
 
+    function execucaoValida(e) {
+      return e is map
+        && e.keys().hasOnly(['faltam', 'respostas', 'temFotoPeca', 'skus'])
+        && e.faltam is list && e.faltam.size() <= 30
+        && e.respostas is map && e.respostas.size() <= 6
+        && e.temFotoPeca is bool
+        && e.skus is int && e.skus >= 0 && e.skus <= 40;
+    }
+
     match /instalacoes/{id} {
       allow create: if request.resource.data.keys().hasOnly([
             'projeto', 'projetoNome', 'cliente', 'nome', 'telefone', 'loja',
             'bandeira', 'tipoPromotor', 'temFoto',
-            'geo', 'geoStatus', 'origem', 'aparelho', 'senhaHash', 'pecas', 'criadoEm'])
+            'geo', 'geoStatus', 'origem', 'aparelho', 'senhaHash', 'pecas', 'execucao', 'criadoEm'])
         // rede e tipo de promotor (16/09): opcionais para aparelhos com a página antiga em cache
         && (!('bandeira' in request.resource.data) || texto(request.resource.data.bandeira, 2, 60))
         && (!('tipoPromotor' in request.resource.data) || request.resource.data.tipoPromotor in ['proprio', 'compartilhado'])
@@ -127,6 +136,8 @@ service cloud.firestore {
         // enxoval: peças executadas nesta instalação (páginas de uma peça só não mandam)
         && (!('pecas' in request.resource.data) || (request.resource.data.pecas is list && request.resource.data.pecas.size() <= 20
           && !temPecaDesligada(request.resource.data.projeto, request.resource.data.pecas)))
+        // execução na loja (02/12/2026, Bordon): latas em falta, respostas sim/não e se tem foto da peça
+        && (!('execucao' in request.resource.data) || execucaoValida(request.resource.data.execucao))
         && request.resource.data.criadoEm == request.time
         && paginaNoAr(request.resource.data.projeto)
         // página com acesso livre não manda senhaHash
@@ -142,6 +153,21 @@ service cloud.firestore {
     // foto da fachada (16/09): um documento por instalação, com o mesmo id, criado logo depois do registro.
     // Só entra se a instalação existe, é recente e ainda não tem foto; ninguém de fora lê nem troca.
     match /fotos/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['img', 'criadoEm'])
+        && request.resource.data.img is string
+        && request.resource.data.img.size() < 900000
+        && request.resource.data.img.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$')
+        && request.resource.data.criadoEm == request.time
+        && exists(/databases/$(database)/documents/instalacoes/$(id))
+        && get(/databases/$(database)/documents/instalacoes/$(id)).data.criadoEm > request.time - duration.value(30, 'm');
+      allow get: if equipe75()
+        || (exists(/databases/$(database)/documents/instalacoes/$(id))
+            && projetoComFotoPublica(get(/databases/$(database)/documents/instalacoes/$(id)).data.projeto));
+      allow list, delete: if equipe75();
+    }
+
+    // foto da peça montada (02/12/2026): mesma regra da fachada, em coleção própria
+    match /fotosPeca/{id} {
       allow create: if request.resource.data.keys().hasOnly(['img', 'criadoEm'])
         && request.resource.data.img is string
         && request.resource.data.img.size() < 900000
