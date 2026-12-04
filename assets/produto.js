@@ -588,24 +588,6 @@ if (KIT) {
   guardarSelecao(sel);
 }
 
-// localização pedida assim que as peças estão escolhidas (pedido de 03/11/2026): o celular pergunta
-// antes de a pessoa começar a montagem, e no registro o ponto já está pronto.
-// Na prévia da equipe não faz sentido pedir.
-if (!EQUIPE) {
-  prepararLocalizacao((estado) => {
-    if (estado === 'ok') return;
-    const msg = {
-      negado: 'A localização é obrigatória para registrar a instalação. Libere no cadeado ao lado do endereço.',
-      indisponivel: 'Este navegador não informa a localização. Abra o link no Safari (iPhone) ou no Chrome (Android).',
-    }[estado] || 'Não deu para pegar a localização agora. Na hora de registrar dá para tentar de novo.';
-    // o .toast só existe depois que a página monta; se a resposta vier antes, espera
-    (function avisar(n) {
-      if ($('.toast')) toast(msg);
-      else if (n < 60) setTimeout(() => avisar(n + 1), 250);
-    })(0);
-  });
-}
-
 let montada = false;
 const registro = iniciarRegistro(P, {
   toast, ICON, senhaHash,
@@ -614,11 +596,40 @@ const registro = iniciarRegistro(P, {
   trocarPecas: KIT ? () => trocar() : null,
 });
 
-// a montagem abre na hora e o registro é pedido no fim do passo a passo (pedido de 27/10)
+// localização pedida assim que as peças estão escolhidas (pedido de 03/11/2026): o celular pergunta
+// antes do registro, então o ponto já chega pronto no formulário.
+// Na prévia da equipe não faz sentido pedir.
+if (!EQUIPE) {
+  prepararLocalizacao((estado) => {
+    if (estado === 'ok') return;
+    const msg = {
+      negado: 'A localização é obrigatória para registrar a instalação. Libere no cadeado ao lado do endereço.',
+      indisponivel: 'Este navegador não informa a localização. Abra o link no Safari (iPhone) ou no Chrome (Android).',
+    }[estado] || 'Não deu para pegar a localização agora. Na hora de registrar dá para tentar de novo.';
+    // o .toast só existe depois que a página monta; se a resposta vier antes, espera.
+    // quem já registrou não precisa do aviso: o ponto foi junto do registro.
+    (function avisar(n) {
+      if (registro.jaRegistrou()) return;
+      if ($('.toast')) toast(msg);
+      else if (n < 60) setTimeout(() => avisar(n + 1), 250);
+    })(0);
+  });
+}
+
+/* Registro antes da montagem (04/12/2026, depois de olhar os números).
+   De 27/10 a 03/12 a montagem abria na hora e o registro só era convidado quando a pessoa chegava
+   ao fim do passo a passo. O resultado, medido na coleção acessos: 80 sessões abriram, 69 escolheram
+   as peças, 20 chegaram a ver o formulário e 7 registraram, todas elas nossas. Nenhum promotor
+   registrou nada nesse período, enquanto em setembro e outubro, com o registro na entrada, vieram 41.
+   Agora o pedido vem logo depois da escolha das peças: a pessoa já disse o que vai instalar, e a
+   montagem abre assim que ela se identifica. Quem chega pelo link e já registrou nas últimas 12 h
+   continua passando direto; quem chega pelo QR sempre preenche (ver exigir() em registro.js). */
+if (!EQUIPE) await registro.exigir();
+
 renderizar(selecionadas);
 montada = true;
 registro.atualizarBotao();
-if (!EQUIPE) registro.convidarNoFim();
+if (!EQUIPE) registro.convidarNoFim(); // só faz algo se, ao trocar de peças, sobrar peça não registrada
 if (EQUIPE) tarjaEquipe(EQUIPE, { pecas: selecionadas.length, total: KIT ? KIT.length : 0 });
 
 async function trocar() {

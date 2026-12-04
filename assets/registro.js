@@ -130,8 +130,9 @@ export function iniciarRegistro(P, { toast, ICON, senhaHash, pecas = () => [], n
     return new Promise((resolve) => abrir({ obrigatorio: true, aoConcluir: resolve }));
   }
 
-  // A montagem abre na hora (pedido de 27/10): o registro deixou de travar a página e passou a ser
-  // pedido quando a pessoa chega ao fim do passo a passo. A faixa fica lembrando o tempo todo.
+  // Rede de segurança depois da troca de peças: a faixa lembra, e se a pessoa chegar ao fim do passo
+  // a passo com peça ainda não registrada, o formulário abre sozinho. O pedido principal acontece
+  // antes da montagem (ver produto.js, 04/12/2026); aqui não acontece nada se já registrou.
   function convidarNoFim() {
     if (jaRegistrou()) return;
     faixa();
